@@ -102,6 +102,12 @@ class CountingTest(GitCase):
         names = sorted(repo.name for repo in self.collect(excludes=["SECRET-*"]))
         self.assertEqual(names, ["deep", "kept"])
 
+    def test_a_malformed_password_never_becomes_the_name(self):
+        folder = self.repo("alpha")
+        self.commit(folder)
+        self.run_git(folder, "remote", "add", "origin", "https://robin:pass/w0rd@host.example")
+        self.assertNotIn("w0rd", self.collect()[0].name)
+
     def test_remote_splitting(self):
         for url in ("git@host.example:a/b.git", "https://u:p@host.example/a/b/",
                     "ssh://git@host.example:2222/a/b.git", "https://host.example/a/b.git?token=x"):

@@ -5,6 +5,8 @@ import io
 import json
 import os
 import re
+import shutil
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
@@ -105,6 +107,13 @@ class CommandTest(GitCase):
         for written in (text, self.read(self.svg)):
             self.assertEqual(set(re.findall(r"https?://[^\s\"')<]+", written)), {"http://www.w3.org/2000/svg"})
             self.assertNotRegex(written, r"@import|url\((?!#)")
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_page_script_parses(self):
+        script = os.path.join(self.root, "page.js")
+        with open(script, "w", encoding="utf-8") as handle:
+            handle.write(yearglobe.PAGE.rpartition("<script>")[2].partition("</script>")[0])
+        subprocess.run(["node", "--check", script], check=True, capture_output=True)
 
     def test_same_repos_give_the_same_bytes(self):
         for name in ("alpha", "beta", "gamma"):

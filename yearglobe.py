@@ -132,11 +132,15 @@ def read_repo(folder, year, authors, everyone):
         if date.startswith(f"{year:04d}-") and is_wanted(name, email):
             commits[sha] = (int(date[5:7]), int(date[11:13]))
 
-    host, path = split_remote(git_or_empty(folder, "config", "--get", "remote.origin.url"))
+    url = git_or_empty(folder, "config", "--get", "remote.origin.url")
+    if url.startswith("."):  # a relative path means something different in every folder
+        url = os.path.normpath(os.path.join(folder, url))
+    host, path = split_remote(url)
     return {
         "key": f"{host}/{path}".lower() if host or path else os.path.realpath(common),
         # Without a path the last part would be a hostname, so the folder name is used instead.
-        "name": path.rpartition("/")[2],
+        # The cut at "@" keeps half a malformed password from ever becoming a name.
+        "name": path.rpartition("/")[2].rpartition("@")[2],
         "folder": os.path.basename(os.path.abspath(folder)),
         "commits": commits,
         "files": files,
