@@ -1,13 +1,17 @@
 """yearglobe: your year in git, in a snow globe you can send."""
 
+import argparse
 import fnmatch
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import date
 from html import escape
 from random import Random
 from xml.sax.saxutils import quoteattr
@@ -151,7 +155,7 @@ def main_language(files):
 
 
 def collect(paths, year, authors=(), everyone=False, excludes=()):
-    """Read every repo under paths. Returns (repos biggest first, identities looked for, repos found)."""
+    """Read every repo under paths. Returns (repos biggest first, identities looked for, found, readable)."""
     folders = list(dict.fromkeys(os.path.realpath(found) for root in paths for found in find_repos(root)))
     with ThreadPoolExecutor(max_workers=8) as pool:
         checkouts = [c for c in pool.map(lambda f: read_repo(f, year, authors, everyone), folders) if c]
@@ -188,7 +192,7 @@ def collect(paths, year, authors=(), everyone=False, excludes=()):
         first_sha = min(own)
         repos.append((-len(own), first_sha, Repo(name, main_language(files), len(own), months, dark)))
     repos.sort(key=lambda entry: entry[:2])
-    return [entry[2] for entry in repos], looked_for, len(folders)
+    return [entry[2] for entry in repos], looked_for, len(folders), len(checkouts)
 
 
 # ---------------------------------------------------------------------------
@@ -607,3 +611,332 @@ MOTION_CSS = (
     "@keyframes twinkle{50%{opacity:.25}}"
     "@media (prefers-reduced-motion:reduce){.fall,.puff,.star{animation:none}}"
 )
+
+
+# ---------------------------------------------------------------------------
+# The page and the command line.
+
+MONTHS = ("January", "February", "March", "April", "May", "June",
+          "July", "August", "September", "October", "November", "December")
+
+PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__: a year in git</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0B0D12 radial-gradient(ellipse at 50% 28%,#14263F 0,#0B0D12 70%) no-repeat;color:#F8F9FA;
+  font:16px/1.5 Geist,Inter,system-ui,sans-serif;display:flex;justify-content:center;align-items:center}
+main{width:100%;max-width:640px;padding:12px 16px 24px;text-align:center}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#globe{display:block;margin:0 auto;width:100%;max-width:max(320px,min(600px,calc((100vh - 215px) * .909)));height:auto;
+  touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+#globe:active{cursor:grabbing}
+#line{min-height:3em;margin:8px 0;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;font-size:18px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center}
+button{min-height:44px;min-width:92px;padding:0 20px;border-radius:22px;border:1px solid #4DD0C8;background:transparent;color:#4DD0C8;font:inherit;font-weight:600;cursor:pointer}
+#play{background:#4DD0C8;color:#0B0D12}
+.months{display:flex;align-items:center;gap:10px;flex:1 1 260px}
+input{flex:1;min-width:0;height:44px;margin:0;accent-color:#4DD0C8;cursor:pointer}
+output{width:6.2em;text-align:left;color:#C9CED5}
+#stats{margin:14px 0 0;color:#9AA2AD;font-size:14px}
+button:focus-visible,input:focus-visible{outline:3px solid #B7F5F0;outline-offset:2px}
+[data-i]{cursor:pointer}
+[data-i]:hover,[data-i]:focus{filter:brightness(1.22);outline:none}
+[data-i]:focus-visible{outline:2px solid #B7F5F0;outline-offset:3px}
+.grow{transition:transform .5s cubic-bezier(.3,1.35,.5,1)}
+__MOTION__
+.paused *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){.grow{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>__TITLE__: a year in git, in a snow globe</h1>
+__SCENE__
+<p id="line" role="status" aria-live="polite">Point at a house to see which repo it is. Drag the globe to shake it.</p>
+<div class="controls">
+<button type="button" id="shake">Shake</button>
+<button type="button" id="play">Play</button>
+<label class="months"><input type="range" id="month" min="1" max="12" value="12" aria-label="Month" aria-valuetext="December"><output id="name">December</output></label>
+</div>
+<p id="stats">__STATS__</p>
+</main>
+<script type="application/json" id="year">__DATA__</script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById('year').textContent);
+  const byId = (id) => document.getElementById(id);
+  const globe = byId('globe');
+  const line = byId('line');
+  const slider = byId('month');
+  const playButton = byId('play');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const figures = [];
+  for (const figure of globe.querySelectorAll('[data-i]')) figures[figure.dataset.i] = figure;
+  const trees = figures.filter((figure) => figure.classList.contains('tree'));
+  let month = 12;
+  let timer = 0;
+
+  const commits = (count) => `${count.toLocaleString('en-US')} commit${count === 1 ? '' : 's'}`;
+  const soFar = (repo) => repo.months.slice(0, month).reduce((sum, count) => sum + count, 0);
+  const describe = (index) => {
+    const repo = data.repos[index];
+    const when = month === 12 ? '' : ` by ${data.monthNames[Math.max(month, 1) - 1]}`;
+    return `${repo.name}: ${commits(soFar(repo))}${when}, ${repo.language}`;
+  };
+
+  const showMonth = (value) => {
+    month = value;
+    slider.value = Math.max(month, 1);
+    const monthName = data.monthNames[Math.max(month, 1) - 1];
+    byId('name').textContent = monthName;
+    slider.setAttribute('aria-valuetext', monthName);
+    figures.forEach((figure, index) => {
+      const repo = data.repos[index];
+      const count = soFar(repo);
+      const scale = count ? 0.2 + (0.8 * count) / repo.total : 0;
+      figure.querySelector('.grow').style.transform = `scale(${scale})`;
+      figure.setAttribute('aria-label', describe(index));
+      const shade = byId(`shade${index}`);
+      if (shade) shade.style.opacity = 0.28 * scale;
+    });
+    const total = data.repos.reduce((sum, repo) => sum + (month ? repo.months[month - 1] : 0), 0);
+    line.textContent = month ? `${monthName}: ${commits(total)}.` : 'A fresh year, all snow.';
+  };
+
+  const stop = () => {
+    clearInterval(timer);
+    timer = 0;
+    playButton.textContent = 'Play';
+  };
+  const play = () => {
+    if (timer) return stop();
+    if (month === 12) showMonth(0);
+    playButton.textContent = 'Pause';
+    timer = setInterval(() => {
+      showMonth(month + 1);
+      if (month === 12) stop();
+    }, 700);
+  };
+  playButton.addEventListener('click', play);
+  slider.addEventListener('input', () => {
+    stop();
+    showMonth(Number(slider.value));
+  });
+
+  const tell = (event) => {
+    const figure = event.target.closest('[data-i]');
+    if (figure) line.textContent = describe(Number(figure.dataset.i));
+  };
+  for (const kind of ['pointerover', 'click', 'focusin']) globe.addEventListener(kind, tell);
+  globe.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      return tell(event);
+    }
+    const at = trees.indexOf(event.target);
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (at < 0 || !step) return;
+    event.preventDefault();
+    const next = trees[(at + step + trees.length) % trees.length];
+    event.target.setAttribute('tabindex', '-1');
+    next.setAttribute('tabindex', '0');
+    next.focus();
+  });
+
+  const between = (low, high) => low + Math.random() * (high - low);
+  const flakes = [...byId('flakes').children].map((element) => {
+    const radius = Number(element.getAttribute('r'));
+    return {
+      element, x: Number(element.getAttribute('cx')), y: Number(element.getAttribute('cy')),
+      drift: 0, speed: 0, fall: 0.2 + radius * 0.22, phase: between(0, 7),
+    };
+  });
+  const place = (flake) => {
+    flake.element.setAttribute('cx', flake.x.toFixed(1));
+    flake.element.setAttribute('cy', flake.y.toFixed(1));
+  };
+  let frame = 0;
+  const tick = (now) => {
+    for (const flake of flakes) {
+      flake.drift *= 0.97;
+      flake.speed += (flake.fall - flake.speed) * 0.025;
+      flake.x += flake.drift + Math.sin(now / 900 + flake.phase) * 0.18;
+      flake.y += flake.speed;
+      if (flake.y > 540) {
+        flake.y = 24;
+        flake.x = between(60, 540);
+      }
+      const across = flake.x - 300;
+      const down = flake.y - 292;
+      const far = Math.hypot(across, down);
+      if (far > 265) {
+        flake.x = 300 + (across * 265) / far;
+        flake.y = 292 + (down * 265) / far;
+        flake.drift *= -0.5;
+        flake.speed *= 0.5;
+      }
+      place(flake);
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  const snow = () => {
+    cancelAnimationFrame(frame);
+    if (!calm.matches && !document.hidden) frame = requestAnimationFrame(tick);
+  };
+
+  const scatter = () => {
+    for (const flake of flakes) {
+      flake.x = between(90, 510);
+      flake.y = between(70, 500);
+      place(flake);
+    }
+  };
+  const shake = () => {
+    if (calm.matches) return scatter();
+    for (const flake of flakes) {
+      flake.drift += (292 - flake.y) * 0.03 + between(-4, 4);
+      flake.speed += (flake.x - 300) * 0.03 - between(1, 9);
+    }
+    globe.animate(
+      [0, -3, 2.5, -1.8, 1, 0].map((angle) => ({ transform: `rotate(${angle}deg)` })),
+      { duration: 700, easing: 'ease-out' },
+    );
+  };
+  byId('shake').addEventListener('click', shake);
+
+  let last = null;
+  let dragged = false;
+  globe.addEventListener('pointerdown', (event) => {
+    last = [event.clientX, event.clientY];
+    dragged = false;
+  });
+  addEventListener('pointermove', (event) => {
+    if (!last) return;
+    const across = event.clientX - last[0];
+    const down = event.clientY - last[1];
+    if (Math.abs(across) + Math.abs(down) < 4) return;
+    last = [event.clientX, event.clientY];
+    dragged = true;
+    if (calm.matches) return;
+    for (const flake of flakes) {
+      flake.drift += across * between(0.02, 0.14);
+      flake.speed += down * between(0.02, 0.14) - Math.abs(across) * between(0, 0.07);
+    }
+  });
+  const release = () => {
+    if (last && dragged && calm.matches) scatter();
+    last = null;
+  };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
+  document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('paused', document.hidden);
+    if (document.hidden) stop();
+    snow();
+  });
+  calm.addEventListener('change', snow);
+  snow();
+})();
+</script>
+</body>
+</html>
+"""
+
+
+def page(repos, title):
+    """The self-contained HTML file."""
+    months = [sum(repo.months[index] for repo in repos) for index in range(12)]
+    stats = (f"{plural(sum(months), 'commit')} in {plural(len(repos), 'repo')}. "
+             f"Busiest month: {MONTHS[months.index(max(months))]}.")
+    data = {"monthNames": MONTHS,
+            "repos": [{"name": repo.name, "language": repo.language, "total": repo.total, "months": repo.months}
+                      for repo in repos]}
+    fill = {
+        "TITLE": escape(title),
+        "MOTION": MOTION_CSS,
+        "SCENE": scene(repos, title, False),
+        "STATS": stats,
+        "DATA": json.dumps(data, separators=(",", ":")).replace("<", "\\u003c"),
+    }
+    # One pass, so a name that looks like a placeholder is left alone.
+    return re.sub("__(TITLE|MOTION|SCENE|STATS|DATA)__", lambda match: fill[match.group(1)], PAGE)
+
+
+def parse_arguments(argv):
+    """The command line."""
+    parser = argparse.ArgumentParser(prog="yearglobe", description="Your year in git, in a snow globe you can send.")
+    parser.add_argument("paths", nargs="*", default=["."], metavar="PATH",
+                        help="folders to search for git repos, 3 levels deep (default: here)")
+    parser.add_argument("-o", "--output", default="globe.html", help="HTML file to write (default: globe.html)")
+    parser.add_argument("--svg", help="also write a still-standing SVG with falling snow")
+    parser.add_argument("--year", type=int, default=date.today().year, help="year to draw (default: this year)")
+    parser.add_argument("--author", action="append", default=[], metavar="TEXT",
+                        help="count authors whose name or email contains TEXT (repeatable)")
+    parser.add_argument("--everyone", action="store_true", help="count every author")
+    parser.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                        help="leave out repos whose name or folder matches (repeatable)")
+    parser.add_argument("--hide-names", action="store_true", help='call the repos "House 1", "House 2", ...')
+    parser.add_argument("--title", help="text on the base (default: the year)")
+    return parser.parse_args(argv)
+
+
+def fail(reason):
+    """Print why there is no globe and exit 2."""
+    note(reason)
+    sys.exit(2)
+
+
+def main(argv=None):
+    """Read the repos, draw the globe, write the files."""
+    options = parse_arguments(argv)
+    for path in options.paths:
+        if not os.path.isdir(path):
+            fail(f"not a folder: {path}")
+    if not shutil.which("git"):
+        fail("git is not installed")
+    repos, looked_for, found, readable = collect(options.paths, options.year, options.author,
+                                                 options.everyone, options.exclude)
+    where = ", ".join(os.path.abspath(path) for path in options.paths)
+    if not found:
+        fail(f"no git repos under {where} (searched 3 levels down)")
+    if not readable:
+        fail(f"found {plural(found, 'repo')} under {where}, but none with commits git can read")
+    if not repos:
+        if options.everyone:
+            who = "anyone"
+        elif options.author:
+            who = "author matching " + " or ".join(repr(text) for text in options.author)
+        else:
+            who = " or ".join(looked_for) or "you (git config user.email and user.name are not set)"
+        excluded = " after --exclude" if options.exclude else ""
+        fail(f"no commits in {options.year} by {who} in {plural(readable, 'repo')}{excluded}. "
+             "Try --author, --everyone or --year.")
+
+    for index, repo in enumerate(repos):
+        repo.name = f"House {index + 1}" if options.hide_names else clean(repo.name)
+    title = clean(options.title if options.title is not None else str(options.year))
+    outputs = [(options.output, page(repos, title))]
+    if options.svg:
+        outputs.append((options.svg, scene(repos, title, True)))
+    written = []
+    for path, text in outputs:
+        data = text.encode("utf-8")
+        try:
+            with open(path, "wb") as handle:
+                handle.write(data)
+        except OSError as error:
+            fail(f"cannot write {path}: {error.strerror}")
+        written.append(f"{path} ({max(1, round(len(data) / 1000))} KB)")
+    print(f"{plural(len(repos), 'repo')}, {plural(sum(repo.total for repo in repos), 'commit')}: {', '.join(written)}")
+    if not options.hide_names:
+        print(f"This file names {plural(len(repos), 'repo')}. Use --hide-names if some are private.")
+
+
+if __name__ == "__main__":
+    main()
