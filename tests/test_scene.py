@@ -83,7 +83,7 @@ class SceneTest(unittest.TestCase):
         self.assertNotIn("<script", text)
         self.assertNotIn("onerror", text)
         self.assertEqual(len(list(root.iter(SVG + "title"))), 1)
-        self.assertNotIn("aria-label", text.partition(">")[2])
+        self.assertNotIn("aria-label", text)
 
 
 if __name__ == "__main__":

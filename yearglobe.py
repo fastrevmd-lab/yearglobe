@@ -589,9 +589,9 @@ def scene(repos, title, standalone):
 
     stats = f"{title}: {plural(sum(repo.total for repo in repos), 'commit')} in {plural(len(repos), 'repo')}"
     size = f' width="{WIDTH}" height="{HEIGHT}"' if standalone else ' id="globe"'
-    role = "img" if standalone else "group"
+    role = 'role="img"' if standalone else f'role="group" aria-label={quoteattr(stats)}'
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}"{size} role="{role}" aria-label={quoteattr(stats)}>'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}"{size} {role}>'
         + (f"<title>{escape(stats)}</title><style>{MOTION_CSS}</style>" if standalone else "")
         + defs()
         + f'<g clip-path="url(#glass)">{"".join(body)}{snow_layers(standalone)}</g>'
