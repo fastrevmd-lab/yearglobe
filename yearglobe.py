@@ -104,7 +104,7 @@ def read_repo(folder, year, authors, everyone):
         head = git_or_empty(folder, "rev-parse", "--verify", "-q", "HEAD")
         revisions = ["--branches", "--remotes"] + (["HEAD"] if head else [])
         log = git(folder, "log", *revisions, "--no-merges", "-z",
-                  "--format=%H%x1f%an%x1f%ae%x1f%aI", "--")
+                  "--format=%H%x00%an%x00%ae%x00%aI", "--")
         if not log:
             note(f"skipped an empty repo: {folder}")
             return None
@@ -124,10 +124,9 @@ def read_repo(folder, year, authors, everyone):
         return bool(my_email and email.lower() == my_email.lower()) or bool(my_name and name == my_name)
 
     commits = {}
-    for record in log.split("\0"):
-        if not record:
-            continue
-        sha, name, email, date = record.split("\x1f")
+    # NUL is the one character git never allows in a name, so the fields come in fours.
+    fields = iter(log.split("\0"))
+    for sha, name, email, date in zip(fields, fields, fields, fields):
         # %aI is already in the author's own time zone, so the text is the local date.
         if date.startswith(f"{year:04d}-") and is_wanted(name, email):
             commits[sha] = (int(date[5:7]), int(date[11:13]))
@@ -902,6 +901,8 @@ def main(argv=None):
     for path in options.paths:
         if not os.path.isdir(path):
             fail(f"not a folder: {path}")
+    if options.svg and os.path.realpath(options.svg) == os.path.realpath(options.output):
+        fail(f"-o and --svg are the same file: {options.output}")
     if not shutil.which("git"):
         fail("git is not installed")
     repos, looked_for, found, readable = collect(options.paths, options.year, options.author,

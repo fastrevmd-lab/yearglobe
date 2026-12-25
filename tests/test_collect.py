@@ -102,6 +102,10 @@ class CountingTest(GitCase):
         names = sorted(repo.name for repo in self.collect(excludes=["SECRET-*"]))
         self.assertEqual(names, ["deep", "kept"])
 
+    def test_control_characters_in_an_author_name_are_read(self):
+        self.commit(self.repo("alpha"), who=("Robin\x1fExample", ME[1]))
+        self.assertEqual(self.collect()[0].total, 1)
+
     def test_a_malformed_password_never_becomes_the_name(self):
         folder = self.repo("alpha")
         self.commit(folder)

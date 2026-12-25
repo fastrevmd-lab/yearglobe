@@ -155,6 +155,13 @@ class CommandTest(GitCase):
         self.assertFalse(os.path.exists(self.html))
         self.assertEqual(self.run_main("--author", "sam")[0], 0)
 
+    def test_the_svg_cannot_overwrite_the_page(self):
+        self.commit(self.repo("alpha"))
+        code, _, err = self.run_main("--svg", os.path.join(self.root, ".", "out.html"))
+        self.assertEqual(code, 2)
+        self.assertIn("same file", err)
+        self.assertFalse(os.path.exists(self.html))
+
     def test_no_repos_exits_2(self):
         code, _, err = self.run_main()
         self.assertEqual(code, 2)
