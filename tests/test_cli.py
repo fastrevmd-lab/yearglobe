@@ -92,6 +92,18 @@ class CommandTest(GitCase):
         ET.parse(self.svg)
         self.assertNotIn("onerror", self.read(self.svg))
 
+    def test_closing_tag_in_a_name_cannot_break_out(self):
+        # No folder can be called this, so the drawing is given the name directly.
+        name = "</script><img src=x onerror=alert(1)>"
+        repo = yearglobe.Repo(name, "Rust", 1, [1] + [0] * 11, 0)
+        text = yearglobe.page([repo], name)
+        tags = [tag for tag, _ in Page(text).tags]
+        self.assertEqual((tags.count("script"), tags.count("img")), (2, 0))
+        data = text.partition('id="year">')[2].partition("</script>")[0]
+        self.assertNotIn("<", data)
+        self.assertEqual(json.loads(data)["repos"][0]["name"], name)
+        ET.fromstring(yearglobe.scene([repo], name, True))
+
     def test_one_inline_script_no_handlers_no_remote_loads(self):
         self.commit(self.repo("alpha"))
         self.run_main()
