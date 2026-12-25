@@ -684,6 +684,8 @@ __SCENE__
   let month = 12;
   let timer = 0;
 
+  if (matchMedia('(pointer: coarse)').matches) line.textContent = line.textContent.replace('Point at', 'Tap');
+
   const commits = (count) => `${count.toLocaleString('en-US')} commit${count === 1 ? '' : 's'}`;
   const soFar = (repo) => repo.months.slice(0, month).reduce((sum, count) => sum + count, 0);
   const describe = (index) => {
