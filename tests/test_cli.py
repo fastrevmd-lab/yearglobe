@@ -127,6 +127,13 @@ class CommandTest(GitCase):
             handle.write(yearglobe.PAGE.rpartition("<script>")[2].partition("</script>")[0])
         subprocess.run(["node", "--check", script], check=True, capture_output=True)
 
+    def test_touch_screens_are_told_to_tap(self):
+        self.commit(self.repo("alpha"))
+        self.run_main()
+        page, _, script = self.read(self.html).rpartition("<script>")
+        self.assertRegex(page, r'<p id="line"[^>]*>Point at a house')
+        self.assertIn("matchMedia('(pointer: coarse)').matches) line.textContent = line.textContent.replace('Point at', 'Tap')", script)
+
     def test_same_repos_give_the_same_bytes(self):
         for name in ("alpha", "beta", "gamma"):
             self.commit(self.repo(name))
