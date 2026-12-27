@@ -433,12 +433,12 @@ def defs():
         + gradient("warm", ((0, "#FFF0C4", 1), (1, "#FFC978", 1)))
         + gradient("glow", ((0, "#FFD58E", 0.55), (1, "#FFD58E", 0)), "radialGradient", "")
         + gradient("halo", ((0, "#DCEBFF", 0.55), (0.35, "#9FC2F0", 0.16), (1, "#9FC2F0", 0)), "radialGradient", "")
-        + gradient("aurora", ((0, "#4DD0C8", 0.3), (1, "#4DD0C8", 0)), "radialGradient", "")
+        + gradient("aurora", ((0, "#5EE6A0", 0.3), (1, "#5EE6A0", 0)), "radialGradient", "")
         + gradient("depth", ((0, "#0A1430", 0), (0.82, "#0A1430", 0), (1, "#040818", 0.45)), "radialGradient",
                    'cx=".48" cy=".52" r=".55"')
-        + gradient("rim", ((0, "#E4FFFC", 0.95), (0.5, "#7FD8D2", 0.45), (1, "#B7F5F0", 0.8)),
+        + gradient("rim", ((0, "#F6F3EB", 0.95), (0.5, "#BCBAB2", 0.45), (1, "#F6F3EB", 0.8)),
                    extra='x1="0" y1="0" x2="1" y2="1"')
-        + gradient("base", ((0, "#0B6B66", 1), (0.28, "#2BB5A8", 1), (0.6, "#0D8379", 1), (1, "#003C3D", 1)),
+        + gradient("base", ((0, "#B8420F", 1), (0.28, "#FF6429", 1), (0.6, "#CF4A14", 1), (1, "#5C1F08", 1)),
                    extra='x1="0" y1="0" x2="1" y2="0"')
         + pine_shape("pine", "#1D5B5C", True) + pine_shape("far-pine", "#183A5E", False)
         + "</defs>"
@@ -511,17 +511,17 @@ def snow_layers(animated):
 
 
 def base(title):
-    """The teal plinth with the title on it."""
+    """The orange plinth with the title on it."""
     title = title[:40]
     squeeze = ' textLength="244" lengthAdjust="spacingAndGlyphs"' if len(title) > 15 else ""
     return (
         '<ellipse cx="300" cy="641" rx="222" ry="14" fill="#000" opacity=".35"/>'
         '<path d="M156,522 Q300,556 444,522 Q452,556 486,612 Q494,632 470,636 Q300,660 130,636 Q106,632 114,612 Q148,556 156,522Z" fill="url(#base)"/>'
-        '<path d="M156,522 Q300,556 444,522 L447,534 Q300,570 153,534Z" fill="#7FE3DA" opacity=".75"/>'
-        '<path d="M116,610 Q300,640 484,610" fill="none" stroke="#7FE3DA" stroke-width="3" opacity=".5"/>'
-        '<rect x="164" y="568" width="272" height="46" rx="23" fill="#052F32" stroke="#7FE3DA" stroke-width="1.5"/>'
+        '<path d="M156,522 Q300,556 444,522 L447,534 Q300,570 153,534Z" fill="#FFBC71" opacity=".75"/>'
+        '<path d="M116,610 Q300,640 484,610" fill="none" stroke="#FFBC71" stroke-width="3" opacity=".5"/>'
+        '<rect x="164" y="568" width="272" height="46" rx="23" fill="#111110" stroke="#FFBC71" stroke-width="1.5"/>'
         f'<text x="300" y="601" text-anchor="middle" font-family="Geist, system-ui, sans-serif" font-size="30" '
-        f'font-weight="700" letter-spacing="1" fill="#F4FFFD"{squeeze}>{escape(title)}</text>'
+        f'font-weight="700" letter-spacing="1" fill="#F6F3EB"{squeeze}>{escape(title)}</text>'
     )
 
 
@@ -631,7 +631,7 @@ PAGE = r"""<!doctype html>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#0B0D12 radial-gradient(ellipse at 50% 28%,#14263F 0,#0B0D12 70%) no-repeat;color:#F8F9FA;
+body{margin:0;min-height:100vh;background:#111110 radial-gradient(ellipse at 50% 28%,#282724 0,#111110 70%) no-repeat;color:#f6f3eb;
   font:16px/1.5 Geist,Inter,system-ui,sans-serif;display:flex;justify-content:center;align-items:center}
 main{width:100%;max-width:640px;padding:12px 16px 24px;text-align:center}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -640,16 +640,16 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #globe:active{cursor:grabbing}
 #line{min-height:3em;margin:8px 0;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;font-size:18px}
 .controls{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center}
-button{min-height:44px;min-width:92px;padding:0 20px;border-radius:22px;border:1px solid #4DD0C8;background:transparent;color:#4DD0C8;font:inherit;font-weight:600;cursor:pointer}
-#play{background:#4DD0C8;color:#0B0D12}
+button{min-height:44px;min-width:92px;padding:0 20px;border-radius:22px;border:1px solid #ff803f;background:transparent;color:#ff803f;font:inherit;font-weight:600;cursor:pointer}
+#play{background:#ff6429;border-color:#ff6429;color:#111110}
 .months{display:flex;align-items:center;gap:10px;flex:1 1 260px}
-input{flex:1;min-width:0;height:44px;margin:0;accent-color:#4DD0C8;cursor:pointer}
-output{width:6.2em;text-align:left;color:#C9CED5}
-#stats{margin:14px 0 0;color:#9AA2AD;font-size:14px}
-button:focus-visible,input:focus-visible{outline:3px solid #B7F5F0;outline-offset:2px}
+input{flex:1;min-width:0;height:44px;margin:0;accent-color:#ff6429;cursor:pointer}
+output{width:6.2em;text-align:left;color:#bcbab2}
+#stats{margin:14px 0 0;color:#bcbab2;font-size:14px}
+button:focus-visible,input:focus-visible{outline:3px solid #ff803f;outline-offset:2px}
 [data-i]{cursor:pointer}
 [data-i]:hover,[data-i]:focus{filter:brightness(1.22);outline:none}
-[data-i]:focus-visible{outline:2px solid #B7F5F0;outline-offset:3px}
+[data-i]:focus-visible{outline:2px solid #ff803f;outline-offset:3px}
 .grow{transition:transform .5s cubic-bezier(.3,1.35,.5,1)}
 __MOTION__
 .paused *{animation-play-state:paused!important}
